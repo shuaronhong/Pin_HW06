@@ -1,0 +1,27 @@
+# Core data processing packages
+pandas
+openpyxl
+tabulate
+
+# Elasticsearch and vector operations
+elasticsearch
+
+# Jupyter and code execution
+jupyter-client
+ipykernel
+
+# OpenAI integration
+openai
+
+# Chinese text processing
+jieba
+
+# HTTP requests
+requests
+
+# Tokenization
+tiktoken
+
+# LangChain for document processing
+langchain-community
+langchain
