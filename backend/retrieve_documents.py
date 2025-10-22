@@ -1,6 +1,4 @@
 import json
-import sys
-sys.path.append('D:/Development/Pin_HW06/')
 from openai import OpenAI
 from config import get_es
 from embedding import local_embedding
@@ -309,6 +307,97 @@ def query_decompositon(query):
     parsed_result = json.loads(result)
     return parsed_result.get("query")
 
+def find_relevant_files(query,reranked_results,top_k=5):
+    systemInstruct = f'''你是一个善于分析Excel文件内容的专家，用户会向你提问，但用户一般非常傻，他们可能会提供很多Excel文件，但大多数和回答问题无关。
+    你需要完全基于自己的判断，根据用户的问题，去判断需要使用哪些与问题有关的Excel文件'''
+    prompt = f'''用户的问题：{query}
+    以下是检索到的相关文件列表，一般只有第一个文件是相关的，但仍需要判断一下在{top_k}个文件中是否有多于一个文件可以用来回答用户的问题：
+    {reranked_results}
+    然后根据你的判断，输出JSON格式如下，输出本质上就是reranked_results的子集,且不需要包含score和id一类的信息，只需要包含
+    file_path和description,并且不能对reranked_results里面的数据进行任何修改：
+    {{"file_list":[{{"file_path":"从reranked_results中可以拿到对应的file_path，不要做任何修改",
+    "description":"从reranked_results中拿出对应的description的原文，不要做任何修改"}},
+    {{"file_path":"第二个相关文件，如果有的话，与上同理","description":"第二个相关文件的相关描述，与上同理"}},...]}}
+    '''
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    response = client.chat.completions.create(
+        model="gpt-5-nano",
+        messages=[
+            {"role": "system", "content": systemInstruct},
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},
+    )
+    result = response.choices[0].message.content
+    parsed_result = json.loads(result)
+    return parsed_result.get("file_list")
+
+def add_questions(query, file_list):
+    systemInstruct = f'''你是一个理解用户提问意图的专家，用户常常会提出一些质量不高的问题，模糊不清，过于简略缺乏细节，
+    目的不明确，诸如此类。在提供给你用户提问相关的Excel文件列表之后，你需要根据用户的问题，重新扩写为一个质量更高，更清晰，更明确，更具体的问题。'''
+    prompt = f'''用户原问题：{query}
+    以下是相关的Excel文件列表,包含了文件路径和文件描述：
+    {file_list}
+    请结合上面文件列表中每一个相关文件的描述，再考察一下用户的原问题，看看这些文件可以回答哪些与用户原问题相关的问题，
+    扩展成一组更明确，更具体，但必须仍然符合用户意图的问题，需注意：
+    1，增加的问题一定要符合用户原问题的意图，不要产生意图偏差，或者与原意图无关
+    2，基于相关文件能够提供哪些信息可以在不改变用户问题原意的基础上，将问题具体化
+    3，可以增加但不减少用户问题中已经包含的信息，也就是用户本来只问了问题1，但是问题2是一个很好的补充，那么就可以根据
+    相关文件里面具有的信息，增添问题。
+    4，增加的问题数量不要太多，严格不超过4个，尽量少增加，但必须增加至少一个。
+    5，每一个增加的问题必须与原问题有区别，不能是原问题的简单重复或者就是换了个讲法，每一个增加的问题之间也不能是彼此之间的简单重复或者换个意思说
+    最终输出JSON格式如下：
+    {{"question_list":["增加的问题1","增加的问题2",...]}}
+    '''
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    response = client.chat.completions.create(
+        model="gpt-5-nano",
+        messages=[
+            {"role": "system", "content": systemInstruct},
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},
+    )
+    result = response.choices[0].message.content
+    parsed_result = json.loads(result)
+    return parsed_result.get("question_list")
+
+def generate_plan_new(query,question_list,file_list):
+    systemInstruct = f'''你是一个善于分析Excel文件内容的专家，用户会向你提问，但用户一般提问水平不行，所以你还会得到一组
+    与用户提问相关的问题列表，你需要结合用户的原问题和相关问题列表，以及所有提供给你的相关Excel文件，
+    去判断这些Excel文件中的哪些表的哪些信息可以用来回答这些问题，然后清晰表述出来一个plan交给用户。这个plan必须显得
+    像是只回答用户的原问题一样，不能让用户知道你实际上回答了整个相关问题列表，否则会显得用户很不会问问题，从而影响用户体验。'''
+    prompt = f'''
+    用户的问题：{query}
+    相关的问题列表：{question_list}
+    相关的Excel文件列表：{file_list}
+    在拥有了以上所有问题，和所有相关的Excel文件之后，你需要去分析哪些文件中哪一个表，或者哪几个表里面的内容与问题最相关，
+    然后根据每一个表的表头的每一列的含义，去分析每一列的数据应该如何使用来回答用户的问题。如果需要计算，需要强调比如你需要
+    使用加和，排序，平均值，分组，趋势分析，图表分析，占比，等等方法来回答什么问题。
+    然后，请根据你的分析，生成一个plan，这个plan需要按照以下格式以一个JSON返回：
+    {{"文件列表和方案":[{{file_path:文件路径从file_list中可以拿到，
+    方案：详尽描述要使用该文件的哪个表的哪些列的数据可以用来回答用户的问题，理由是什么，这些数据是直接使用，还是需要进行一些计算和分析，
+    如果需要进行一些计算，那需要使用什么方法，计算公式之类的，都详尽表述出来。其中这些计算和分析实际上可以是回答用户原问题的，
+    也可以是回答相关问题列表中的问题的，但是由于方案是要给用户看的，因此不能让用户明确看到相关问题列表，因为相关问题列表
+    是后端生成的，应该对用户隐藏。所以方案描述需要显得很自然，就像是要回答用户的原问题因此我们打算使用什么信息，什么计算方法，
+    来回答用户的原问题一样。}},
+    {{file_path:文件路径从file_list中可以拿到，
+    方案：与上同理}},
+    ...
+    ]}}'''
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    response = client.chat.completions.create(
+        model="gpt-5-nano",
+        messages=[
+            {"role": "system", "content": systemInstruct},
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},
+    )
+    result = response.choices[0].message.content
+    parsed_result = json.loads(result)
+    return parsed_result
+
 def generate_plan(query,reranked_results,top_k=3):
     systemInstruct = f'''
     你是一个善于分析Excel文件内容的专家，用户会向你提问，但用户一般非常傻，他们可能会提供很多Excel文件，但大多数和回答问题无关。
@@ -424,10 +513,14 @@ if __name__ == '__main__':
     #     print(f"   Text: {doc['text'][:100]}{'...' if len(doc['text']) > 100 else ''}")
     #     print(f"   Rerank Score: {doc.get('score', '-')}")
     #     print("-" * 60)
-    plan = generate_plan(query, reranked_results,top_k=2)
+    file_list = find_relevant_files(query, reranked_results,top_k=5)
+    print(file_list)
+    question_list = add_questions(query, file_list)
+    print(question_list)
+    plan = generate_plan_new(query, question_list, file_list)
     print(plan)
-    code = generate_code(query, plan,top_k=3)
-    print(code)
+    # code = generate_code(query, plan,top_k=3)
+    # print(code)
     # print(rag_fusion(query))
     
     # 多轮对话场景：用户询问关于公司法的问题，然后询问相关细节

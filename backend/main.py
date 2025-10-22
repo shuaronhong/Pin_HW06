@@ -6,7 +6,7 @@ import json
 # Add the parent directory to the Python path to import RAG modules
 sys.path.append('D:/Development/Pin_HW06/')
 
-from retrieve_documents import generate_plan, generate_code, elastic_search, rerank
+from retrieve_documents import generate_plan_new, generate_code, elastic_search, rerank, find_relevant_files, add_questions
 from execute_python import model_execute_main
 
 app = FastAPI(title="Excel Chatbot API", version="1.0.0")
@@ -35,7 +35,9 @@ async def generate_python_code(request: dict):
         reranked_results = rerank(query, result_doc)
         
         # Step 3: Generate a plan based on the question and retrieved documents
-        plan = generate_plan(query, reranked_results, top_k=2)
+        file_list = find_relevant_files(query, reranked_results,top_k=5)
+        question_list = add_questions(query, file_list)
+        plan = generate_plan_new(query, question_list, file_list)
         
         # Step 4: Generate Python code based on the plan
         code = generate_code(query, plan, top_k=3)
