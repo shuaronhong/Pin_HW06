@@ -1,4 +1,6 @@
 import json
+import sys
+sys.path.append('D:/Development/Pin_HW06/')
 from openai import OpenAI
 from config import get_es
 from embedding import local_embedding

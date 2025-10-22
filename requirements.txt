@@ -25,3 +25,7 @@ tiktoken
 # LangChain for document processing
 langchain-community
 langchain
+
+# FastAPI and web server
+fastapi
+uvicorn[standard]

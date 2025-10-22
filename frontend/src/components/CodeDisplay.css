@@ -1,0 +1,121 @@
+.code-display {
+  background: white;
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  text-align: left;
+}
+
+.code-header {
+  border-bottom: 2px solid #e1e5e9;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.code-header h2 {
+  margin: 0 0 0.5rem 0;
+  color: #333;
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.code-header p {
+  margin: 0;
+  color: #666;
+  font-size: 1rem;
+}
+
+.code-content {
+  width: 100%;
+}
+
+.code-block {
+  border: 1px solid #e1e5e9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8f9fa;
+}
+
+.code-toolbar {
+  background: #495057;
+  color: white;
+  padding: 0.75rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #6c757d;
+}
+
+.code-language {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.execute-btn {
+  background: #28a745;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.execute-btn:hover:not(:disabled) {
+  background: #218838;
+  transform: translateY(-1px);
+}
+
+.execute-btn:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.syntax-highlighter-wrapper {
+  background: white;
+  overflow-x: auto;
+}
+
+.syntax-highlighter-wrapper pre {
+  margin: 0 !important;
+  padding: 1rem !important;
+  background: #f8f9fa !important;
+}
+
+.syntax-highlighter-wrapper code {
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace !important;
+}
+
+@media (max-width: 768px) {
+  .code-display {
+    padding: 1rem;
+  }
+  
+  .code-header h2 {
+    font-size: 1.25rem;
+  }
+  
+  .code-toolbar {
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+  
+  .execute-btn {
+    justify-content: center;
+  }
+  
+  .syntax-highlighter-wrapper pre {
+    font-size: 0.8rem !important;
+    padding: 0.75rem !important;
+  }
+}
